@@ -1,7 +1,7 @@
 // ──────────────────────────────────────────────
 // Layout: Top Bar (polished, with hover glow)
 // ──────────────────────────────────────────────
-import { MessageSquareText, Home, Settings, Link, BookOpen, Users, Sparkles, FileText, User, Bot } from "lucide-react";
+import { MessageSquareText, Home, Settings, Link, BookOpen, Users, Sparkles, FileText, User, Bot, Tag } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useUIStore } from "../../stores/ui.store";
@@ -12,7 +12,7 @@ import { SpotifyMiniPlayer } from "../spotify/SpotifyMiniPlayer";
 import { YouTubePlayer } from "../chat/YouTubePlayer";
 import { LocalMusicPlayer } from "../chat/LocalMusicPlayer";
 
-type RightPanelButtonPanel = "lorebooks" | "presets" | "connections" | "agents" | "personas";
+type RightPanelButtonPanel = "lorebooks" | "tags" | "presets" | "connections" | "agents" | "personas";
 
 type RightPanelButtonConfig = {
   panel: RightPanelButtonPanel;
@@ -28,6 +28,12 @@ const RIGHT_PANEL_BUTTONS: readonly RightPanelButtonConfig[] = [
     icon: BookOpen,
     label: "Lorebooks",
     gradientClass: "mari-panel-gradient--lorebooks",
+  },
+  {
+    panel: "tags" as const,
+    icon: Tag,
+    label: "Tags",
+    gradientClass: "mari-panel-gradient--tags",
   },
   {
     panel: "presets" as const,
@@ -92,6 +98,8 @@ export function TopBar() {
   const botBrowserOpen = useUIStore((s) => s.botBrowserOpen);
   const gameAssetsBrowserOpen = useUIStore((s) => s.gameAssetsBrowserOpen);
   const characterLibraryOpen = useUIStore((s) => s.characterLibraryOpen);
+  const tagEditorOpen = useUIStore((s) => s.tagEditorOpen);
+  const openTagEditor = useUIStore((s) => s.openTagEditor);
   const failedAgentCount = useAgentStore((s) => s.failedAgentTypes.length);
   const headerRef = useRef<HTMLElement | null>(null);
   const leftControlsRef = useRef<HTMLDivElement | null>(null);
@@ -113,6 +121,7 @@ export function TopBar() {
     connections: (rightPanelOpen && rightPanel === "connections") || Boolean(connectionDetailId),
     agents: (rightPanelOpen && rightPanel === "agents") || Boolean(agentDetailId),
     personas: (rightPanelOpen && rightPanel === "personas") || Boolean(personaDetailId),
+    tags: tagEditorOpen,
   };
   const isHomeActive =
     !activeChatId &&
@@ -126,7 +135,8 @@ export function TopBar() {
     !regexDetailId &&
     !botBrowserOpen &&
     !gameAssetsBrowserOpen &&
-    !characterLibraryOpen;
+    !characterLibraryOpen &&
+    !tagEditorOpen;
 
   const isTopbarHovered = (key: string) => hoveredTopbarKey === key;
 
@@ -357,7 +367,11 @@ export function TopBar() {
           return (
             <button
               key={panel}
-              onClick={() => handleRightPanelClick(panel)}
+              onClick={() =>
+                panel === "tags"
+                  ? (prepareMobileTopbarNavigation(), openTagEditor())
+                  : handleRightPanelClick(panel)
+              }
               data-tour={`panel-${panel}`}
               data-topbar-hover-key={panel}
               className={cn(

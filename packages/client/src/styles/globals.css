@@ -830,6 +830,12 @@
   --mari-panel-gradient-text: #ecfdf5;
 }
 
+.mari-panel-gradient--tags {
+  --mari-panel-gradient-start: #fb7185;
+  --mari-panel-gradient-end: #e11d48;
+  --mari-panel-gradient-text: #fff1f2;
+}
+
 .mari-panel-gradient--browser {
   --mari-panel-gradient-start: #a3e635;
   --mari-panel-gradient-end: #14b8a6;

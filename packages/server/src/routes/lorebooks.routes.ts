@@ -6,6 +6,7 @@ import { existsSync } from "fs";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import { extname, join } from "path";
 import { logger } from "../lib/logger.js";
+import { syncItemTags } from "../services/tag-bridge.js";
 import {
   createLorebookSchema,
   updateLorebookSchema,
@@ -408,6 +409,9 @@ export async function lorebooksRoutes(app: FastifyInstance) {
     const input = updateLorebookSchema.parse(req.body);
     const updated = await storage.update(req.params.id, input);
     if (!updated) return reply.status(404).send({ error: "Lorebook not found" });
+    if (updated.tags) {
+      await syncItemTags(app.db, "lorebook", "lorebook", req.params.id, JSON.parse(updated.tags));
+    }
     await syncCharacterBookFromLorebook(app.db, req.params.id);
     return updated;
   });

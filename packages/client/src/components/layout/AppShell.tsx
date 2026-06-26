@@ -66,6 +66,7 @@ const BotBrowserView = lazy(() =>
 const GameAssetsBrowserView = lazy(() =>
   import("../game-assets/GameAssetsBrowserView").then((module) => ({ default: module.GameAssetsBrowserView })),
 );
+const TagEditor = lazy(() => import("../tags/TagEditor").then((module) => ({ default: module.TagEditor })));
 const RightPanel = lazy(() => import("./RightPanel").then((module) => ({ default: module.RightPanel })));
 const TrackerDataSidebar = lazy(() =>
   import("./TrackerDataSidebar").then((module) => ({ default: module.TrackerDataSidebar })),
@@ -344,6 +345,7 @@ export function AppShell() {
   const toolDetailId = useUIStore((s) => s.toolDetailId);
   const personaDetailId = useUIStore((s) => s.personaDetailId);
   const regexDetailId = useUIStore((s) => s.regexDetailId);
+  const tagEditorOpen = useUIStore((s) => s.tagEditorOpen);
   const botBrowserOpen = useUIStore((s) => s.botBrowserOpen);
   const gameAssetsBrowserOpen = useUIStore((s) => s.gameAssetsBrowserOpen);
   const hasCompletedOnboarding = useUIStore((s) => s.hasCompletedOnboarding);
@@ -494,7 +496,9 @@ export function AppShell() {
     [setRightPanelWidth, setSidebarWidth, sharedSidebarWidth],
   );
 
-  const detailView = regexDetailId ? (
+  const detailView = tagEditorOpen ? (
+    <TagEditor />
+  ) : regexDetailId ? (
     <RegexScriptEditor />
   ) : personaDetailId ? (
     <PersonaEditor />

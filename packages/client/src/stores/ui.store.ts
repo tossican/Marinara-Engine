@@ -24,7 +24,8 @@ type Panel =
   | "agents"
   | "personas"
   | "settings"
-  | "bot-browser";
+  | "bot-browser"
+  | "tags";
 export type ChatModeShortcut = "conversation" | "roleplay" | "game";
 export const CHARACTER_LIBRARY_SORT_OPTIONS = ["name-asc", "name-desc", "newest", "oldest", "favorites"] as const;
 export type CharacterLibrarySort = (typeof CHARACTER_LIBRARY_SORT_OPTIONS)[number];
@@ -433,6 +434,8 @@ interface UIState {
   toolDetailId: string | null;
   /** When set, the main area shows the full-page persona editor */
   personaDetailId: string | null;
+  /** When true, the main area shows the full-page tag editor */
+  tagEditorOpen: boolean;
   /** When set, the main area shows the full-page regex script editor */
   regexDetailId: string | null;
   /** Pre-selected target characters for a NEW regex script opened via openRegexDetail("__new__") */
@@ -769,6 +772,8 @@ interface UIState {
   closeToolDetail: () => void;
   openPersonaDetail: (id: string) => void;
   closePersonaDetail: () => void;
+  openTagEditor: () => void;
+  closeTagEditor: () => void;
   openRegexDetail: (
     id: string,
     options?: { defaultCharacterIds?: string[]; returnTo?: { characterId: string; tab?: string } },
@@ -1124,6 +1129,7 @@ export const useUIStore = create<UIState>()(
       toolDetailId: null,
       personaDetailId: null,
       regexDetailId: null,
+      tagEditorOpen: false,
       regexDetailDefaultCharacterIds: null,
       regexDetailReturn: null,
       characterDetailInitialTab: null,
@@ -1434,6 +1440,28 @@ export const useUIStore = create<UIState>()(
           editorDirty: false,
           ...restoreMobileDetailReturnPanel(s.detailReturnRightPanel),
         })),
+      openTagEditor: () =>
+        set((s) => ({
+          tagEditorOpen: true,
+          characterLibraryOpen: false,
+          botBrowserOpen: false,
+          gameAssetsBrowserOpen: false,
+          characterDetailId: null,
+          lorebookDetailId: null,
+          presetDetailId: null,
+          connectionDetailId: null,
+          agentDetailId: null,
+          toolDetailId: null,
+          personaDetailId: null,
+          regexDetailId: null,
+          ...getMobileDetailReturnState(s),
+        })),
+      closeTagEditor: () =>
+        set((s) => ({
+          tagEditorOpen: false,
+          editorDirty: false,
+          ...restoreMobileDetailReturnPanel(s.detailReturnRightPanel),
+        })),
       openPresetDetail: (id) =>
         set((s) => ({
           presetDetailId: id,
@@ -1640,6 +1668,7 @@ export const useUIStore = create<UIState>()(
           s.toolDetailId ||
           s.personaDetailId ||
           s.regexDetailId ||
+          s.tagEditorOpen ||
           s.characterLibraryOpen ||
           s.botBrowserOpen ||
           s.gameAssetsBrowserOpen

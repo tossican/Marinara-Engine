@@ -14,6 +14,7 @@ import { csrfProtectionHook } from "./middleware/csrf-protection.js";
 import { rateLimitHook } from "./middleware/rate-limit.js";
 import { securityHeadersHook } from "./middleware/security-headers.js";
 import { runMigrations } from "./db/migrate.js";
+import { getMigrationStatus, migrateExistingTags } from "./services/tag-bridge.js";
 import { seedDefaultPreset } from "./db/seed.js";
 import { seedProfessorMari } from "./db/seed-mari.js";
 import { seedDefaultConnection } from "./db/seed-connection.js";
@@ -86,6 +87,16 @@ export async function buildApp(https?: { cert: Buffer; key: Buffer }) {
   // ── Legacy SQLite migrations (file-native storage imports old DBs without runtime migrations) ──
   if (!isFileStorageBackend()) {
     await runMigrations(db);
+  }
+
+  // ── Auto-run tag migration on first startup ──
+  if (!isFileStorageBackend()) {
+    const tagMigration = await getMigrationStatus(db);
+    if (!tagMigration.completed) {
+      app.log.info("[startup] Running tag migration...");
+      const result = await migrateExistingTags(db);
+      app.log.info("[startup] Tag migration complete: %d definitions, %d assignments", result.definitionsCreated, result.assignmentsCreated);
+    }
   }
 
   // ── Seed defaults ──

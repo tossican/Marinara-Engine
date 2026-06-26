@@ -554,6 +554,42 @@ const CREATE_TABLES: string[] = [
     enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
     updated_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS tag_definitions (
+    id TEXT PRIMARY KEY NOT NULL,
+    category TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    folder_id TEXT,
+    aliased_to TEXT,
+    "order" INTEGER NOT NULL DEFAULT 0,
+    fg_color TEXT,
+    bg_color TEXT,
+    border_color TEXT,
+    is_ignored TEXT NOT NULL DEFAULT 'false',
+    usage_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS tag_folders (
+    id TEXT PRIMARY KEY NOT NULL,
+    category TEXT NOT NULL,
+    name TEXT NOT NULL,
+    parent_folder_id TEXT,
+    "order" INTEGER NOT NULL DEFAULT 0,
+    fg_color TEXT,
+    bg_color TEXT,
+    border_color TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS tag_assignments (
+    id TEXT PRIMARY KEY NOT NULL,
+    tag_id TEXT NOT NULL REFERENCES tag_definitions(id) ON DELETE CASCADE,
+    item_type TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(tag_id, item_type, item_id)
+  )`,
 ];
 
 // ── Column migrations (ALTER TABLE for schema evolution) ──
@@ -1079,4 +1115,13 @@ export async function runMigrations(db: DB) {
     sql.raw(`CREATE INDEX IF NOT EXISTS idx_global_images_folder ON global_images(folder_id, created_at DESC)`),
   );
   await db.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_global_images_created ON global_images(created_at DESC)`));
+
+  // ── Tag Manager indexes ──
+  await db.run(sql.raw(`CREATE UNIQUE INDEX IF NOT EXISTS idx_tag_definitions_cat_name ON tag_definitions(category, name)`));
+  await db.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_tag_definitions_folder ON tag_definitions(folder_id)`));
+  await db.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_tag_definitions_aliased ON tag_definitions(aliased_to)`));
+  await db.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_tag_definitions_category ON tag_definitions(category)`));
+  await db.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_tag_assignments_tag ON tag_assignments(tag_id)`));
+  await db.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_tag_assignments_item ON tag_assignments(item_type, item_id)`));
+  await db.run(sql.raw(`CREATE INDEX IF NOT EXISTS idx_tag_folders_category ON tag_folders(category, parent_folder_id)`));
 }

@@ -9,6 +9,7 @@ import { createLorebooksStorage } from "../storage/lorebooks.storage.js";
 import { createRegexScriptsStorage } from "../storage/regex-scripts.storage.js";
 import { importSTLorebook } from "./st-lorebook.importer.js";
 import { isPatternSafe } from "@marinara-engine/shared";
+import { stripIgnoredTags, syncItemTags } from "../tag-bridge.js";
 import type {
   CharacterBookEntryPosition,
   CharacterBookEntryRole,
@@ -185,6 +186,7 @@ export async function importSTCharacter(raw: Record<string, unknown>, db: DB, op
     data.character_book = normalizeCharacterBook(rawEmbeddedLorebook);
   }
   data.tags = await filterImportedTags(data.tags, db, tagImportMode, options?.existingTagKeys);
+  data.tags = await stripIgnoredTags(db, "character", data.tags);
 
   // Tag with browser source if imported from browser
   if (botBrowserSource) {
@@ -241,6 +243,9 @@ export async function importSTCharacter(raw: Record<string, unknown>, db: DB, op
 
   const character = await storage.create(data, avatarPath, normalizedTimestamps);
   const charId = (character as { id?: string } | null)?.id;
+  if (charId && data.tags.length > 0) {
+    await syncItemTags(db, "character", "character", charId, data.tags);
+  }
 
   // Extract character_book into a standalone lorebook linked to this character
   let lorebookResult: { lorebookId?: string; entriesImported?: number } | null = null;

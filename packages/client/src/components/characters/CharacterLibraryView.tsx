@@ -352,6 +352,7 @@ export function CharacterLibraryView() {
 
   return (
     <div
+      data-component="CharacterLibrary"
       ref={libraryRootScrollRef}
       onScroll={handleLibraryScroll}
       className="flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-[radial-gradient(circle_at_top_left,_color-mix(in_srgb,var(--primary)_14%,transparent),_transparent_30%),radial-gradient(circle_at_top_right,_rgba(56,189,248,0.14),_transparent_26%),var(--background)] lg:overflow-hidden"
@@ -464,7 +465,7 @@ export function CharacterLibraryView() {
           )}
 
           {!isLoading && sortedCharacters.length > 0 && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-3 xl:grid-cols-6 2xl:grid-cols-8">
               {sortedCharacters.map((char) => {
                 const charName = getText(char.parsed.name) || "Unnamed";
                 const charTitle = getCharacterTitle({ name: charName, comment: char.comment });

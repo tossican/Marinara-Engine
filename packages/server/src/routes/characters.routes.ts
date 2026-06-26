@@ -13,6 +13,7 @@ import {
 } from "@marinara-engine/shared";
 import type { ExportEnvelope } from "@marinara-engine/shared";
 import { createCharactersStorage } from "../services/storage/characters.storage.js";
+import { syncItemTags } from "../services/tag-bridge.js";
 import { createCharacterGalleryStorage } from "../services/storage/character-gallery.storage.js";
 import { createPersonaGalleryStorage } from "../services/storage/persona-gallery.storage.js";
 import { createConnectionsStorage } from "../services/storage/connections.storage.js";
@@ -476,13 +477,17 @@ export async function charactersRoutes(app: FastifyInstance) {
     const versionSource = typeof body.versionSource === "string" ? body.versionSource : undefined;
     const versionReason = typeof body.versionReason === "string" ? body.versionReason : undefined;
     const skipVersionSnapshot = body.skipVersionSnapshot === true;
-    return storage.update(req.params.id, update.data ?? {}, avatarPath, {
+    const updated = await storage.update(req.params.id, update.data ?? {}, avatarPath, {
       comment,
       versionSource,
       versionReason,
       skipVersionSnapshot,
       mergeExtensions: false,
     });
+    if (updated && update.data?.tags) {
+      await syncItemTags(app.db, "character", "character", req.params.id, update.data.tags);
+    }
+    return updated;
   });
 
   app.delete<{ Params: { id: string } }>("/:id", async (req, reply) => {
