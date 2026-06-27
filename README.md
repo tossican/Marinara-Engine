@@ -1,3 +1,6 @@
+# NOT THE OFFICIAL RELEASE!
+This is NOT the offufucual release of Marinara Engine. This FORK of Marinara Engine is so I can have a testing bed for sime features I would like ti contribute. It will be messy, it will be broken, it will contain speghetti. Use at your own risk and peril.
+
 # 🍝 Marinara Engine
 
 <h3 align="center"><b>Fun. Intuitive. Plug-And-Play.</b></h3>
