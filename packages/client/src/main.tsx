@@ -45,9 +45,6 @@ function registerServiceWorker() {
       .then(({ registerSW }) => {
         const updateSW = registerSW({
           immediate: true,
-          onNeedRefresh() {
-            void updateSW(true);
-          },
           onRegisteredSW(_swUrl: string, registration?: ServiceWorkerRegistration) {
             if (!registration) {
               return;
