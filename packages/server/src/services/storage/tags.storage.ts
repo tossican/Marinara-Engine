@@ -1,7 +1,7 @@
 // ──────────────────────────────────────────────
 // Storage: Tag Definitions, Folders & Assignments
 // ──────────────────────────────────────────────
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import type { DB } from "../../db/connection.js";
 import { tagDefinitions, tagFolders, tagAssignments } from "../../db/schema/index.js";
 import { newId, now } from "../../utils/id-generator.js";
@@ -20,7 +20,7 @@ export interface TagDefinitionRow {
   fgColor: string | null;
   bgColor: string | null;
   borderColor: string | null;
-  isIgnored: string;
+  isIgnored: boolean;
   usageCount: number;
   createdAt: string;
   updatedAt: string;
@@ -99,7 +99,7 @@ export function createTagsStorage(db: DB) {
         fgColor: input.fgColor ?? null,
         bgColor: input.bgColor ?? null,
         borderColor: input.borderColor ?? null,
-        isIgnored: "false",
+        isIgnored: false,
         usageCount: 0,
         createdAt: timestamp,
         updatedAt: timestamp,
@@ -118,7 +118,7 @@ export function createTagsStorage(db: DB) {
         fgColor: string | null;
         bgColor: string | null;
         borderColor: string | null;
-        isIgnored: string;
+        isIgnored: boolean;
         usageCount: number;
       }>,
     ): Promise<TagDefinitionRow | null> {
@@ -293,10 +293,11 @@ export function createTagsStorage(db: DB) {
           itemId,
           createdAt: timestamp,
         });
-        // Update usage count
+        // Update usage count (JS-computed for file-backed store compatibility)
+        const currentDef = await this.getDefinition(tagId);
         await db
           .update(tagDefinitions)
-          .set({ usageCount: sql`${tagDefinitions.usageCount} + 1`, updatedAt: timestamp })
+          .set({ usageCount: ((currentDef?.usageCount ?? 0)) + 1, updatedAt: timestamp })
           .where(eq(tagDefinitions.id, tagId));
       } catch {
         // Unique constraint — assignment already exists, ignore
@@ -308,10 +309,11 @@ export function createTagsStorage(db: DB) {
       await db
         .delete(tagAssignments)
         .where(and(eq(tagAssignments.tagId, tagId), eq(tagAssignments.itemType, itemType), eq(tagAssignments.itemId, itemId)));
-      // Decrement usage count
+      // Decrement usage count (JS-computed for file-backed store compatibility)
+      const currentDef = await this.getDefinition(tagId);
       await db
         .update(tagDefinitions)
-        .set({ usageCount: sql`MAX(${tagDefinitions.usageCount} - 1, 0)`, updatedAt: timestamp })
+        .set({ usageCount: Math.max((currentDef?.usageCount ?? 1) - 1, 0), updatedAt: timestamp })
         .where(eq(tagDefinitions.id, tagId));
     },
 
@@ -349,24 +351,24 @@ export function createTagsStorage(db: DB) {
           }
         }
 
-        // Recalculate usage counts for both tags
-        const newCount = await tx
-          .select({ count: sql<number>`count(*)` })
+        // Recalculate usage counts for both tags (JS-computed for file-backed store compatibility)
+        const newAssignments = await tx
+          .select()
           .from(tagAssignments)
           .where(eq(tagAssignments.tagId, newTagId));
-        const oldCount = await tx
-          .select({ count: sql<number>`count(*)` })
+        const remainingOld = await tx
+          .select()
           .from(tagAssignments)
           .where(eq(tagAssignments.tagId, oldTagId));
 
         await tx
           .update(tagDefinitions)
-          .set({ usageCount: newCount[0]?.count ?? 0, updatedAt: timestamp })
+          .set({ usageCount: newAssignments.length, updatedAt: timestamp })
           .where(eq(tagDefinitions.id, newTagId));
 
         await tx
           .update(tagDefinitions)
-          .set({ usageCount: oldCount[0]?.count ?? 0, updatedAt: timestamp })
+          .set({ usageCount: remainingOld.length, updatedAt: timestamp })
           .where(eq(tagDefinitions.id, oldTagId));
       });
     },

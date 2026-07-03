@@ -41,8 +41,8 @@ export const tagDefinitions = sqliteTable("tag_definitions", {
   bgColor: text("bg_color"),
   /** Override border color (CSS value) or NULL for default */
   borderColor: text("border_color"),
-  /** SQLite-style "true"/"false" — when true, tag is in the "Ignored on Import" virtual folder */
-  isIgnored: text("is_ignored").notNull().default("false"),
+  /** When true, tag is in the "Ignored on Import" virtual folder */
+  isIgnored: integer("is_ignored", { mode: "boolean" }).notNull().default(false),
   /** Cached count of items using this tag (updated on assign/unassign) */
   usageCount: integer("usage_count").notNull().default(0),
   createdAt: text("created_at").notNull(),
