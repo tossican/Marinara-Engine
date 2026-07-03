@@ -90,13 +90,11 @@ export async function buildApp(https?: { cert: Buffer; key: Buffer }) {
   }
 
   // ── Auto-run tag migration on first startup ──
-  if (!isFileStorageBackend()) {
-    const tagMigration = await getMigrationStatus(db);
-    if (!tagMigration.completed) {
-      app.log.info("[startup] Running tag migration...");
-      const result = await migrateExistingTags(db);
-      app.log.info("[startup] Tag migration complete: %d definitions, %d assignments", result.definitionsCreated, result.assignmentsCreated);
-    }
+  const tagMigration = await getMigrationStatus(db);
+  if (!tagMigration.completed) {
+    app.log.info("[startup] Running tag migration...");
+    const result = await migrateExistingTags(db);
+    app.log.info("[startup] Tag migration complete: %d definitions, %d assignments", result.definitionsCreated, result.assignmentsCreated);
   }
 
   // ── Seed defaults ──
@@ -196,9 +194,14 @@ export async function buildApp(https?: { cert: Buffer; key: Buffer }) {
       },
     });
 
-    // SPA fallback — serve index.html for non-API routes
+    // SPA fallback — serve index.html for non-API, non-asset routes
     app.setNotFoundHandler(async (req, reply) => {
       if (req.raw.url?.startsWith("/api/")) {
+        return reply.status(404).send({ error: "Not Found" });
+      }
+      // Don't serve index.html for requests that look like static assets
+      // (e.g. stale hashed JS/CSS files from a previous build)
+      if (/\.\w{1,8}$/.test(req.raw.url || "")) {
         return reply.status(404).send({ error: "Not Found" });
       }
 
