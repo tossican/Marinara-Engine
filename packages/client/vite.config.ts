@@ -88,10 +88,11 @@ export default defineConfig({
     !PWA_DISABLED
       ? VitePWA({
           injectRegister: false,
-          registerType: "autoUpdate",
+          registerType: "prompt",
           devOptions: { enabled: false },
           manifest: false, // We use the static manifest.json in public/
           workbox: {
+            // New SW activates immediately and claims all clients, preventing stale-cache black pages on refresh.
             // Intentionally exclude html so index.html is not precached and does not interfere with the PWA stale-version/update flow.
             globPatterns: ["**/*.{js,css,png,svg,ico,woff2}"],
             navigateFallback: null,
