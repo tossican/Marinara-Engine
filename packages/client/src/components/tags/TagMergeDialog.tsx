@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { GitBranch, ArrowRight, Link2 } from "lucide-react";
 import { Modal } from "../ui/Modal";
+import { SearchableDropdown } from "../ui/SearchableDropdown";
 import type { TagDefinition } from "@marinara-engine/shared";
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
   sourceTag: TagDefinition | null;
   /** All tag definitions in the same category (excluding the source). */
   candidates: TagDefinition[];
- onConfirm: (targetTagId: string, makeAlias: boolean) => void;
+  onConfirm: (targetTagId: string, makeAlias: boolean) => void;
 }
 
 export function TagMergeDialog({
@@ -37,13 +38,6 @@ export function TagMergeDialog({
     }
   }, [open]);
 
-  // Filter candidates by search
-  const filteredCandidates = useMemo(() => {
-    if (!search.trim()) return candidates;
-    const q = search.toLowerCase();
-    return candidates.filter((c) => c.name.toLowerCase().includes(q));
-  }, [candidates, search]);
-
   const targetTag = candidates.find((c) => c.id === targetId) ?? null;
   const canConfirm = !!targetId && targetId !== sourceTag?.id;
 
@@ -54,6 +48,45 @@ export function TagMergeDialog({
   };
 
   if (!sourceTag) return null;
+
+  // Custom renderer for tag items in the dropdown
+  const renderTagItem = (candidate: TagDefinition, isSelected: boolean) => (
+    <button
+      type="button"
+      title={candidate.description || undefined}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        setTargetId(candidate.id);
+        setSearch(candidate.name);
+      }}
+      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors ${
+        isSelected
+          ? "bg-[var(--accent)]/15 ring-1 ring-[var(--accent)]/40"
+          : "hover:bg-[var(--muted)]/30"
+      }`}
+    >
+      <span
+        className="inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium"
+        style={{
+          color: candidate.fgColor ?? undefined,
+          backgroundColor: candidate.bgColor ?? "transparent",
+          borderColor: candidate.borderColor ?? "transparent",
+          borderWidth: candidate.borderColor ? "1px" : "0",
+          borderStyle: "solid",
+        }}
+      >
+        {candidate.name}
+      </span>
+      {candidate.aliasedTo && (
+        <span className="text-[0.625rem] italic text-[var(--muted-foreground)]">
+          → {candidate.aliasedTo}
+        </span>
+      )}
+      <span className="ml-auto text-[0.625rem] text-[var(--muted-foreground)]">
+        {candidate.usageCount} uses
+      </span>
+    </button>
+  );
 
   return (
     <Modal
@@ -69,19 +102,14 @@ export function TagMergeDialog({
             Source Tag
           </div>
           <div className="flex items-center gap-2">
-            <div
-              className="h-4 w-4 shrink-0 rounded"
+            <span
+              className="inline-flex items-center rounded px-1.5 py-0.5 text-sm font-medium"
               style={{
+                color: sourceTag.fgColor ?? undefined,
                 backgroundColor: sourceTag.bgColor ?? "transparent",
                 borderColor: sourceTag.borderColor ?? "transparent",
                 borderWidth: sourceTag.borderColor ? "1px" : "0",
                 borderStyle: "solid",
-              }}
-            />
-            <span
-              className="text-sm font-medium"
-              style={{
-                color: sourceTag.fgColor ?? undefined,
               }}
             >
               {sourceTag.name}
@@ -112,59 +140,17 @@ export function TagMergeDialog({
           <label className="mb-1.5 block text-[0.625rem] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
             Target Tag
           </label>
-          <input
-            type="text"
+          <SearchableDropdown
+            items={candidates}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            onSelect={(item) => setTargetId(item.id)}
+            selectedId={targetId}
+            category={sourceTag.category}
             placeholder="Search tags..."
-            className="mari-editor-field mb-2 w-full px-3 py-2 text-sm"
+            renderItem={renderTagItem}
             autoFocus
           />
-          <div className="mari-editor-panel max-h-48 space-y-1 overflow-y-auto rounded-lg p-1.5">
-            {filteredCandidates.length === 0 && (
-              <div className="px-2 py-3 text-center text-[0.6875rem] text-[var(--muted-foreground)]">
-                No tags found
-              </div>
-            )}
-            {filteredCandidates.map((candidate) => (
-              <button
-                key={candidate.id}
-                type="button"
-                onClick={() => setTargetId(candidate.id)}
-                className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors ${
-                  targetId === candidate.id
-                    ? "bg-[var(--accent)]/15 ring-1 ring-[var(--accent)]/40"
-                    : "hover:bg-[var(--muted)]/30"
-                }`}
-              >
-                <div
-                  className="h-3.5 w-3.5 shrink-0 rounded"
-                  style={{
-                    backgroundColor: candidate.bgColor ?? "transparent",
-                    borderColor: candidate.borderColor ?? "transparent",
-                    borderWidth: candidate.borderColor ? "1px" : "0",
-                    borderStyle: "solid",
-                  }}
-                />
-                <span
-                  className="text-xs font-medium"
-                  style={{
-                    color: candidate.fgColor ?? undefined,
-                  }}
-                >
-                  {candidate.name}
-                </span>
-                {candidate.aliasedTo && (
-                  <span className="text-[0.625rem] italic text-[var(--muted-foreground)]">
-                    → {candidate.aliasedTo}
-                  </span>
-                )}
-                <span className="ml-auto text-[0.625rem] text-[var(--muted-foreground)]">
-                  {candidate.usageCount} uses
-                </span>
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* Mode toggle */}

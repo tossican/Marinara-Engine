@@ -122,7 +122,7 @@ export function TagEditor() {
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   const [mergeSourceTag, setMergeSourceTag] = useState<TagDefinition | null>(null);
   const [bulkOpType, setBulkOpType] = useState<BulkOpType | null>(null);
-  const [renameConflict, setRenameConflict] = useState<{ tag: TagDefinition; existingTag: TagDefinition } | null>(null);
+  const [renameConflict, setRenameConflict] = useState<{ tag: TagDefinition; existingTag: TagDefinition; newName: string } | null>(null);
 
   // ── Data ──
   const { data: allDefinitions = [] } = useTagDefinitions();
@@ -252,7 +252,7 @@ export function TagEditor() {
 
   const handleRenameTag = useCallback(
     async (id: string, newName: string) => {
-      if (!newName.trim()) return;
+      if (!newName.trim()) return false;
       const trimmed = newName.trim();
       // Check for name conflict in the same category
       const conflict = definitions.find(
@@ -261,15 +261,17 @@ export function TagEditor() {
       if (conflict) {
         const sourceTag = definitions.find((t) => t.id === id);
         if (sourceTag) {
-          setRenameConflict({ tag: sourceTag, existingTag: conflict });
+          setRenameConflict({ tag: sourceTag, existingTag: conflict, newName: trimmed });
         }
-        return;
+        return false;
       }
       try {
         await updateDefinition.mutateAsync({ id, name: trimmed });
+        return true;
       } catch (e) {
         toast.error("Failed to rename tag");
         console.error(e);
+        return false;
       }
     },
     [updateDefinition, definitions],
@@ -289,7 +291,7 @@ export function TagEditor() {
 
   const handleRenameFolder = useCallback(
     async (id: string, newName: string) => {
-      if (!newName.trim()) return;
+      if (!newName.trim()) return false;
       try {
         await updateFolder.mutateAsync({ id, name: newName.trim() });
       } catch (e) {
@@ -977,7 +979,7 @@ export function TagEditor() {
             <p className="text-sm text-[var(--muted-foreground)]">
               Tag{" "}
               <span className="font-medium text-[var(--foreground)]">
-                {renameConflict.tag.name}
+                {renameConflict.newName}
               </span>
               {renameConflict.existingTag.aliasedTo && (
                 <>

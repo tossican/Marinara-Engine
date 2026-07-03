@@ -3,7 +3,7 @@
 // ──────────────────────────────────────────────
 import type { FastifyInstance } from "fastify";
 import { createTagsStorage } from "../services/storage/tags.storage.js";
-import { migrateExistingTags, getMigrationStatus, resetMigrationFlag } from "../services/tag-bridge.js";
+import { migrateExistingTags, getMigrationStatus, resetMigrationFlag, removeTagFromLegacyArrays, renameTagInLegacyArrays } from "../services/tag-bridge.js";
 
 const VALID_CATEGORIES = ["character", "lorebook", "chat", "background", "preset", "connection"] as const;
 type ValidCategory = (typeof VALID_CATEGORIES)[number];
@@ -14,6 +14,9 @@ function isValidCategory(value: string): value is ValidCategory {
 
 export async function tagsRoutes(app: FastifyInstance) {
   const storage = createTagsStorage(app.db);
+
+
+
 
   // ═══════════════════════════════════════════════
   // Tag Definitions
@@ -71,21 +74,28 @@ export async function tagsRoutes(app: FastifyInstance) {
       fgColor: string | null;
       bgColor: string | null;
       borderColor: string | null;
-      isIgnored: string;
+      isIgnored: boolean;
     }>;
   }>("/definitions/:id", async (req, reply) => {
     const existing = await storage.getDefinition(req.params.id);
     if (!existing) return reply.status(404).send({ error: "Tag definition not found" });
 
-    // If renaming, check for duplicate
+    // If renaming, check for duplicate and sync legacy arrays
     if (req.body.name && req.body.name.trim() !== existing.name) {
       const dupCheck = await storage.getDefinitionByName(existing.category, req.body.name.trim());
       if (dupCheck && dupCheck.id !== req.params.id) {
         return reply.status(409).send({ error: `Tag "${req.body.name.trim()}" already exists in ${existing.category}` });
       }
+      // Rename tag in legacy tag arrays on cards
+      const assignments = await storage.listAssignments(req.params.id);
+      await renameTagInLegacyArrays(app.db, existing.name, req.body.name.trim(), assignments);
     }
 
-    const def = await storage.updateDefinition(req.params.id, req.body);
+    const { isIgnored, ...rest } = req.body;
+    const def = await storage.updateDefinition(req.params.id, {
+      ...rest,
+      ...(isIgnored !== undefined && { isIgnored: isIgnored }),
+    });
     if (!def) return reply.status(500).send({ error: "Failed to update tag definition" });
     return reply.send(def);
   });
@@ -94,6 +104,9 @@ export async function tagsRoutes(app: FastifyInstance) {
   app.delete<{ Params: { id: string } }>("/definitions/:id", async (req, reply) => {
     const existing = await storage.getDefinition(req.params.id);
     if (!existing) return reply.status(404).send({ error: "Tag definition not found" });
+    // Remove tag from all items' legacy tag arrays before deleting
+    const assignments = await storage.listAssignments(req.params.id);
+    await removeTagFromLegacyArrays(app.db, existing.name, assignments);
     await storage.deleteDefinition(req.params.id);
     return reply.send({ ok: true });
   });
@@ -316,7 +329,7 @@ export async function tagsRoutes(app: FastifyInstance) {
       if (!existing) return reply.status(404).send({ error: "Tag definition not found" });
 
       const def = await storage.updateDefinition(req.params.id, {
-        isIgnored: req.body.ignored ? "true" : "false",
+        isIgnored: req.body.ignored,
       });
       if (!def) return reply.status(500).send({ error: "Failed to update tag" });
       return reply.send(def);
@@ -334,13 +347,16 @@ export async function tagsRoutes(app: FastifyInstance) {
     // Get affected items before deletion
     const affectedItems = await storage.listAssignments(req.params.id);
 
+    // Remove tag from all items' legacy tag arrays
+    await removeTagFromLegacyArrays(app.db, existing.name, affectedItems);
+
     // Remove all assignments from items
     await storage.removeAssignmentsFromTag(req.params.id);
 
     if (req.body.addToIgnoreList) {
       // Move to ignored folder instead of deleting
       const def = await storage.updateDefinition(req.params.id, {
-        isIgnored: "true",
+        isIgnored: true,
         folderId: null,
       });
       if (!def) return reply.status(500).send({ error: "Failed to move tag to ignore list" });

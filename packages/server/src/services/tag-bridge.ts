@@ -224,7 +224,7 @@ export async function syncItemTags(
 // ── Strip Ignored Tags (import pipeline) ──
 
 /**
- * Filter out tags that are marked as ignored (isIgnored = "true") in the tag definitions.
+ * Filter out tags that are marked as ignored (isIgnored = true) in the tag definitions.
  * Returns the filtered tag array.
  */
 export async function stripIgnoredTags(
@@ -237,12 +237,12 @@ export async function stripIgnoredTags(
   const ignoredNames = new Set<string>();
 
   for (const def of allDefs) {
-    if (def.isIgnored === "true") {
+    if (def.isIgnored === true) {
       ignoredNames.add(def.name.toLowerCase());
       // Also check aliases — if an alias points to an ignored tag, strip it too
       if (def.aliasedTo) {
         const target = await storage.getDefinition(def.aliasedTo);
-        if (target && target.isIgnored === "true") {
+        if (target && target.isIgnored === true) {
           ignoredNames.add(def.name.toLowerCase());
         }
       }
@@ -260,4 +260,105 @@ export async function stripIgnoredTags(
   }
 
   return tags.filter((t) => !ignoredNames.has(t.trim().toLowerCase()));
+}
+
+// ── Remove Tag from Legacy Arrays (reverse bridge) ──
+
+/**
+ * Remove a tag name from all items' legacy tag arrays.
+ * Called before deleting a tag definition to keep legacy data in sync.
+ */
+export async function removeTagFromLegacyArrays(
+  db: DB,
+  tagName: string,
+  assignments: { itemType: string; itemId: string }[],
+): Promise<void> {
+  const normalizedName = tagName.trim().toLowerCase();
+
+  for (const assignment of assignments) {
+    const { itemType, itemId } = assignment;
+
+    if (itemType === "character") {
+      // Character tags are in the `data` JSON column as data.tags
+      const rows = await db.select({ data: characters.data }).from(characters).where(eq(characters.id, itemId)).limit(1);
+      const row = rows[0];
+      if (!row) continue;
+
+      try {
+        const data = JSON.parse(row.data);
+        if (Array.isArray(data?.tags)) {
+          data.tags = data.tags.filter((t: string) => t.trim().toLowerCase() !== normalizedName);
+          await db.update(characters).set({ data: JSON.stringify(data) }).where(eq(characters.id, itemId));
+        }
+      } catch { /* ignore parse errors */ }
+    } else if (itemType === "lorebook") {
+      // Lorebook tags are in the `tags` text column (JSON array)
+      const rows = await db.select({ tags: lorebooks.tags }).from(lorebooks).where(eq(lorebooks.id, itemId)).limit(1);
+      const row = rows[0];
+      if (!row) continue;
+
+      const tags = parseTags(row.tags);
+      const filtered = tags.filter((t) => t.trim().toLowerCase() !== normalizedName);
+      if (filtered.length !== tags.length) {
+        await db.update(lorebooks).set({ tags: JSON.stringify(filtered) }).where(eq(lorebooks.id, itemId));
+      }
+    } else if (itemType === "persona") {
+      // Persona tags are in the `tags` text column (JSON array)
+      const rows = await db.select({ tags: personas.tags }).from(personas).where(eq(personas.id, itemId)).limit(1);
+      const row = rows[0];
+      if (!row) continue;
+
+      const tags = parseTags(row.tags);
+      const filtered = tags.filter((t) => t.trim().toLowerCase() !== normalizedName);
+      if (filtered.length !== tags.length) {
+        await db.update(personas).set({ tags: JSON.stringify(filtered) }).where(eq(personas.id, itemId));
+      }
+    }
+    // Other item types (chat, background, preset, connection) don't have legacy tag arrays yet
+  }
+}
+
+
+export async function renameTagInLegacyArrays(
+  db: DB,
+  oldName: string,
+  newName: string,
+  assignments: { itemType: string; itemId: string }[],
+): Promise<void> {
+  const normalizedOld = oldName.trim().toLowerCase();
+  const trimmedNew = newName.trim();
+
+  for (const assignment of assignments) {
+    const { itemType, itemId } = assignment;
+
+    if (itemType === "character") {
+      const rows = await db.select({ data: characters.data }).from(characters).where(eq(characters.id, itemId)).limit(1);
+      const row = rows[0];
+      if (!row) continue;
+
+      try {
+        const data = JSON.parse(row.data);
+        if (Array.isArray(data?.tags)) {
+          data.tags = data.tags.map((t: string) => t.trim().toLowerCase() === normalizedOld ? trimmedNew : t);
+          await db.update(characters).set({ data: JSON.stringify(data) }).where(eq(characters.id, itemId));
+        }
+      } catch { /* ignore parse errors */ }
+    } else if (itemType === "lorebook") {
+      const rows = await db.select({ tags: lorebooks.tags }).from(lorebooks).where(eq(lorebooks.id, itemId)).limit(1);
+      const row = rows[0];
+      if (!row) continue;
+
+      const tags = parseTags(row.tags);
+      const renamed = tags.map((t) => t.trim().toLowerCase() === normalizedOld ? trimmedNew : t);
+      await db.update(lorebooks).set({ tags: JSON.stringify(renamed) }).where(eq(lorebooks.id, itemId));
+    } else if (itemType === "persona") {
+      const rows = await db.select({ tags: personas.tags }).from(personas).where(eq(personas.id, itemId)).limit(1);
+      const row = rows[0];
+      if (!row) continue;
+
+      const tags = parseTags(row.tags);
+      const renamed = tags.map((t) => t.trim().toLowerCase() === normalizedOld ? trimmedNew : t);
+      await db.update(personas).set({ tags: JSON.stringify(renamed) }).where(eq(personas.id, itemId));
+    }
+  }
 }

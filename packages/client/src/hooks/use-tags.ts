@@ -3,6 +3,8 @@
 // ──────────────────────────────────────────────
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api-client";
+import { characterKeys } from "./use-characters";
+import { lorebookKeys } from "./use-lorebooks";
 import type {
   TagCategory,
   TagDefinition,
@@ -87,6 +89,9 @@ export function useUpdateTagDefinition() {
       qc.invalidateQueries({ queryKey: tagKeys.definitions() });
       qc.invalidateQueries({ queryKey: tagKeys.definition(vars.id) });
       qc.invalidateQueries({ queryKey: tagKeys.definitionWithRelations(vars.id) });
+      qc.invalidateQueries({ queryKey: characterKeys.all });
+      qc.invalidateQueries({ queryKey: lorebookKeys.all });
+      qc.invalidateQueries({ queryKey: characterKeys.personas });
     },
   });
 }
@@ -100,6 +105,9 @@ export function useDeleteTagDefinition() {
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: tagKeys.all });
+      qc.invalidateQueries({ queryKey: characterKeys.all });
+      qc.invalidateQueries({ queryKey: lorebookKeys.all });
+      qc.invalidateQueries({ queryKey: characterKeys.personas });
     },
   });
 }
@@ -110,6 +118,9 @@ export function useMergeTag() {
     mutationFn: (data: MergeTagInput) => api.post<MergeTagResult>("/tags/merge", data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: tagKeys.all });
+      qc.invalidateQueries({ queryKey: characterKeys.all });
+      qc.invalidateQueries({ queryKey: lorebookKeys.all });
+      qc.invalidateQueries({ queryKey: characterKeys.personas });
     },
   });
 }
@@ -188,6 +199,9 @@ export function useAssignTag() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: tagKeys.assignments() });
       qc.invalidateQueries({ queryKey: tagKeys.definitions() });
+      qc.invalidateQueries({ queryKey: characterKeys.all });
+      qc.invalidateQueries({ queryKey: lorebookKeys.all });
+      qc.invalidateQueries({ queryKey: characterKeys.personas });
     },
   });
 }
@@ -202,6 +216,9 @@ export function useUnassignTag() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: tagKeys.assignments() });
       qc.invalidateQueries({ queryKey: tagKeys.definitions() });
+      qc.invalidateQueries({ queryKey: characterKeys.all });
+      qc.invalidateQueries({ queryKey: lorebookKeys.all });
+      qc.invalidateQueries({ queryKey: characterKeys.personas });
     },
   });
 }

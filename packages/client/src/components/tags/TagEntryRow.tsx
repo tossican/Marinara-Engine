@@ -26,7 +26,7 @@ interface Props {
   folders: TagFolder[];
   isExpanded: boolean;
   onToggleExpand: () => void;
-  onRename: (newName: string) => void;
+  onRename: (newName: string) => Promise<boolean>;
   onDelete: () => void;
   onMoveToFolder: (folderId: string | null) => void;
   onColorChange: (colors: {
@@ -78,14 +78,17 @@ export function TagEntryRow({
     setLocalBorderColor(tag.borderColor);
   }, [tag]);
 
-  const handleNameCommit = useCallback(() => {
+  const handleNameCommit = useCallback(async () => {
     const trimmed = localName.trim();
     if (!trimmed) {
       setLocalName(tag.name);
       return;
     }
     if (trimmed !== tag.name) {
-      onRename(trimmed);
+      const success = await onRename(trimmed);
+      if (!success) {
+        setLocalName(tag.name);
+      }
     }
   }, [localName, tag.name, onRename]);
 
