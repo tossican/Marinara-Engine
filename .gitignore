@@ -38,6 +38,8 @@ Thumbs.db
 # User data — uploaded avatars, backgrounds, sprites, and runtime files
 data/
 packages/server/data/
+packages/server/data.clean/
+*.encryption-key
 
 # Logs
 *.log
